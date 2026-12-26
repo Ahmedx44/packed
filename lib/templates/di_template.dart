@@ -20,7 +20,7 @@ final sl = GetIt.instance;
 
 Future<void> init${pascal}Feature() async {
   // $type
-  sl.registerFactory(() => ${pascal}$type(get${pascal}UseCase: sl()));
+  sl.registerFactory(() => $pascal$type(get${pascal}UseCase: sl()));
 
   // Usecases
   sl.registerLazySingleton(() => Get${pascal}UseCase(sl()));

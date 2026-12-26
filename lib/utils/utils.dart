@@ -1,108 +1,67 @@
-import 'dart:io';
-
-/// A utility class containing helper methods for string manipulation and file operations.
+/// Helpers for naming and for editing Dart source.
 class Utils {
   /// Converts a string to PascalCase.
-  static String pascal(String text) {
-    if (text.isEmpty) return '';
-    return text
-        .split(RegExp(r'(_|(?=[A-Z]))'))
-        .where((word) => word.isNotEmpty)
-        .map((word) => word[0].toUpperCase() + word.substring(1).toLowerCase())
-        .join('');
-  }
-
-  /// Creates a directory at the given [path] if it doesn't exist.
-  static void createDir(String path) {
-    final dir = Directory(path);
-    if (!dir.existsSync()) {
-      dir.createSync(recursive: true);
-    }
-  }
-
-  /// Creates a file at the given [path] with the provided [content].
-  static void createFile(String path, String content) {
-    final file = File(path);
-    file.writeAsStringSync(content);
-  }
+  ///
+  /// Always derived from [snake], so class names and file names agree.
+  static String pascal(String text) => snake(text)
+      .split('_')
+      .where((word) => word.isNotEmpty)
+      .map((word) => word[0].toUpperCase() + word.substring(1))
+      .join();
 
   /// Converts a string to snake_case.
-  static String snake(String text) {
-    if (text.isEmpty) return '';
-    return text
-        .replaceAllMapped(
-          RegExp(r'([a-z0-9])([A-Z])'),
-          (Match m) => '${m[1]}_${m[2]}',
-        )
-        .toLowerCase()
-        .replaceAll('-', '_');
+  static String snake(String text) => text
+      .trim()
+      .replaceAllMapped(RegExp('([a-z0-9])([A-Z])'), (m) => '${m[1]}_${m[2]}')
+      .toLowerCase()
+      .replaceAll(RegExp(r'[-\s]+'), '_');
+
+  /// Whether [name] is a snake_case name usable for packages and features.
+  static bool isValidName(String name) =>
+      RegExp(r'^[a-z][a-z0-9]*(_[a-z0-9]+)*$').hasMatch(name) &&
+      !_reservedWords.contains(name);
+
+  /// Adds [importLine] after the last import of [source], unless present.
+  static String addImport(String source, String importLine) {
+    if (source.contains(importLine)) return source;
+    final imports = RegExp(
+      r'^import\s[^;]*;[^\n]*\n?',
+      multiLine: true,
+    ).allMatches(source);
+    if (imports.isEmpty) return '$importLine\n\n$source';
+    final end = imports.last.end;
+    final before = source.substring(0, end);
+    final separator = before.endsWith('\n') ? '' : '\n';
+    return '$before$separator$importLine\n${source.substring(end)}';
   }
 
-  /// Updates the Dependency Injection (DI) file at [diPath] to register a new usecase.
-  static void updateDi(String diPath, String name, String feature) {
-    final file = File(diPath);
-    if (!file.existsSync()) {
-      print('DI file not found at $diPath. Skipping DI registration.');
-      return;
-    }
-
-    final content = file.readAsStringSync();
-    final pascal = Utils.pascal(name);
-
-    // Add import
-    final importLine = "import '../domain/usecases/${name}_usecase.dart';\n";
-    if (content.contains(importLine)) return;
-
-    // Find the last import and insert after it
-    final lastImportIndex = content.lastIndexOf('import ');
-    final endOfImports = content.indexOf('\n', lastImportIndex) + 1;
-
-    var newContent =
-        content.substring(0, endOfImports) +
-        importLine +
-        content.substring(endOfImports);
-
-    // Add registration
-    final registrationLine =
-        "  sl.registerLazySingleton(() => ${pascal}UseCase(sl()));\n";
-    if (newContent.contains(registrationLine)) return;
-
-    // Find // Usecases or // Repository and insert before/after
-    if (newContent.contains('// Usecases')) {
-      newContent = newContent.replaceFirst(
-        '// Usecases',
-        '// Usecases\n$registrationLine',
-      );
-    } else {
-      // Fallback: insert before the last closing brace
-      final lastBrace = newContent.lastIndexOf('}');
-      newContent =
-          newContent.substring(0, lastBrace) +
-          registrationLine +
-          newContent.substring(lastBrace);
-    }
-
-    file.writeAsStringSync(newContent);
+  /// Inserts [line] below the first line containing [marker].
+  ///
+  /// Returns null when [marker] is missing, and [source] unchanged when [line]
+  /// is already there.
+  static String? insertAfterMarker(String source, String marker, String line) {
+    if (source.contains(line.trim())) return source;
+    final markerIndex = source.indexOf(marker);
+    if (markerIndex == -1) return null;
+    final lineEnd = source.indexOf('\n', markerIndex);
+    if (lineEnd == -1) return '$source\n$line\n';
+    return '${source.substring(0, lineEnd + 1)}$line\n'
+        '${source.substring(lineEnd + 1)}';
   }
 
-  /// Adds necessary Flutter dependencies to the project using 'flutter pub add'.
-  static void addDependencies() {
-    if (!File('pubspec.yaml').existsSync()) return;
-
-    print('📦 Adding dependencies...');
-    Process.runSync('flutter', [
-      'pub',
-      'add',
-      'flutter_bloc',
-      'get_it',
-      'equatable',
-      'dartz',
-    ]);
+  /// Inserts [line] before the last closing brace of [source].
+  static String insertBeforeLastBrace(String source, String line) {
+    if (source.contains(line.trim())) return source;
+    final brace = source.lastIndexOf('}');
+    if (brace == -1) return '$source\n$line\n';
+    return '${source.substring(0, brace)}$line\n${source.substring(brace)}';
   }
 
-  /// Checks if the project is initialized with core layers.
-  static bool isInitialized() {
-    return Directory('lib/core').existsSync() &&
-        File('lib/injection_container.dart').existsSync();
-  }
+  static const _reservedWords = {
+    'assert', 'await', 'break', 'case', 'catch', 'class', 'const', //
+    'continue', 'default', 'do', 'else', 'enum', 'extends', 'false', 'final',
+    'finally', 'for', 'if', 'in', 'is', 'new', 'null', 'rethrow', 'return',
+    'super', 'switch', 'this', 'throw', 'true', 'try', 'var', 'void', 'while',
+    'with', 'yield',
+  };
 }

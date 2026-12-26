@@ -1,6 +1,8 @@
 import 'package:packed/utils/utils.dart';
 
+/// A template class for RepositoryImpl files.
 class RepositoryImplTemplate {
+  /// Returns the template for the feature with the given [name].
   static String repositoryImplTemplate(String name) {
     final pascal = Utils.pascal(name);
 

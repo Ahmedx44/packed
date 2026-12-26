@@ -16,7 +16,9 @@ abstract class ${pascal}Event extends Equatable {
   List<Object> get props => [];
 }
 
-class Get${pascal}Event extends ${pascal}Event {}
+class Get${pascal}Event extends ${pascal}Event {
+  const Get${pascal}Event();
+}
 ''';
   }
 }

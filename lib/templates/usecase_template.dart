@@ -1,6 +1,8 @@
 import 'package:packed/utils/utils.dart';
 
+/// A template class for Usecase files.
 class UsecaseTemplate {
+  /// Returns the template for usecase [name] of feature [featureName].
   static String usecaseTemplate(String name, String featureName) {
     final pascal = Utils.pascal(name);
     final featurePascal = Utils.pascal(featureName);

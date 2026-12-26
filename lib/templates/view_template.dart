@@ -1,13 +1,19 @@
 import 'package:packed/utils/utils.dart';
 
+/// A template class for View files.
 class ViewTemplate {
-  static String viewTemplate(String name, {bool isBloc = false}) {
+  /// Returns the template for a View widget with the given [name].
+  static String viewTemplate(
+    String name, {
+    bool isBloc = false,
+    String materialImport = 'package:flutter/material.dart',
+  }) {
     final pascal = Utils.pascal(name);
     final type = isBloc ? 'Bloc' : 'Cubit';
     final folder = isBloc ? 'bloc' : 'cubit';
 
     return '''
-import 'package:flutter/material.dart';
+import '$materialImport';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../$folder/${name}_$folder.dart';
@@ -22,10 +28,17 @@ class ${pascal}View extends StatelessWidget {
       appBar: AppBar(
         title: const Text('$pascal'),
       ),
-      body: BlocBuilder<${pascal}$type, ${pascal}State>(
+      body: BlocBuilder<$pascal$type, ${pascal}State>(
         builder: (context, state) {
-          return const Center(
-            child: Text('$pascal View'),
+          return Center(
+            child: switch (state.status) {
+              ${pascal}Status.initial ||
+              ${pascal}Status.loading => const CircularProgressIndicator(),
+              ${pascal}Status.success => const Text('$pascal View'),
+              ${pascal}Status.failure => Text(
+                state.error ?? 'Something went wrong',
+              ),
+            },
           );
         },
       ),

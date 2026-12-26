@@ -1,39 +1,30 @@
-import 'dart:io';
-import 'package:packed/templates/core_template.dart';
-import 'package:packed/utils/utils.dart';
+import 'package:args/command_runner.dart';
+import 'package:mason_logger/mason_logger.dart';
+import 'package:packed/generators/core_generator.dart';
+import 'package:packed/utils/project.dart';
 
 /// A command to initialize the project with core layers and DI.
-class GenerateInitCommand {
-  /// Runs the command to initialize the project.
-  void run() {
-    Utils.createDir('lib/core/error');
-    Utils.createDir('lib/core/usecases');
-    Utils.createDir('lib/core/network');
+class GenerateInitCommand extends Command<int> {
+  /// Creates the command.
+  GenerateInitCommand(this._project);
 
-    Utils.createFile(
-      'lib/core/error/failures.dart',
-      CoreTemplate.failureTemplate(),
-    );
-    Utils.createFile(
-      'lib/core/usecases/usecase.dart',
-      CoreTemplate.usecaseTemplate(),
-    );
-    Utils.createFile(
-      'lib/core/network/network_info.dart',
-      CoreTemplate.networkInfoTemplate(),
-    );
+  final Project Function() _project;
 
-    if (!File('lib/injection_container.dart').existsSync()) {
-      Utils.createFile(
-        'lib/injection_container.dart',
-        CoreTemplate.injectionContainerTemplate(),
-      );
-    }
+  @override
+  String get name => 'init';
 
-    Utils.addDependencies();
+  @override
+  String get description =>
+      'Add the core layer and DI container to an existing project.';
 
-    print(
-      'Project initialized with Clean Architecture core layers and DI container',
+  @override
+  Future<int> run() async {
+    final project = _project()..ensureExists();
+    await initializeProject(project);
+    await project.formatWritten();
+    project.logger.success(
+      'Project initialized with core layers and a DI container.',
     );
+    return ExitCode.success.code;
   }
 }

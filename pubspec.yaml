@@ -1,6 +1,6 @@
 name: packed
-description: A CLI tool to rapidly generate Flutter feature structures following the BLoC pattern.
-version: 0.2.7
+description: A CLI to create Clean Architecture Flutter apps and generate features with BLoC or Cubit, dependency injection, routing and tests.
+version: 0.3.0
 repository: https://github.com/Ahmedx44/packed
 homepage: https://github.com/Ahmedx44/packed
 
@@ -10,8 +10,11 @@ environment:
 dependencies:
   path: ^1.9.0
   args: ^2.4.2
+  mason_logger: ^0.3.6
+  yaml: ^3.1.4
 
 executables:
   packed: packed
 dev_dependencies:
   lints: ^6.0.0
+  test: ^1.34.0

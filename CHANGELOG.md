@@ -1,8 +1,28 @@
+## 0.3.0
+
+- Feature: Added `packed create <project-name>` to create a complete Clean Architecture app with environments, routing, networking, theming, localization, tests and CI.
+- Feature: Generated features now load data end to end (status, data and error) instead of leaving the Cubit or Bloc empty.
+- Feature: Generated features include repository, usecase and Cubit/Bloc tests. Skip them with `--no-tests`.
+- Feature: Generated features are added to the app router when the project was made with `packed create`.
+- Feature: Added `--state` to choose Cubit or Bloc without a prompt, the `g` alias, `--help` and `--version`.
+- Feature: Uses `material_ui` instead of the deprecated `flutter/material.dart` in projects that depend on it.
+- Fix: Names with hyphens or spaces no longer generate invalid Dart.
+- Fix: Errors are reported with a non-zero exit code, including failed `flutter pub add` calls.
+- **Breaking**: `generate feature` and `generate usecase` refuse to overwrite existing code. Use `--force` to regenerate a feature.
+- **Breaking**: `generate init` keeps core files that already exist.
+- **Breaking**: Commands must be run in a directory with a `pubspec.yaml`.
+
+## 0.2.8
+
+- Fix: Updated `InternetConnectionChecker` to use constructor call `()` instead of `instance` in feature DI template.
+
 ## 0.2.7
 
-- Docuemntation:Added a note in README telling the user to initalize the depdency injection container in main.dart.
+- Feature: Added `internet_connection_checker` to the list of automatically installed dependencies.
+- Documentation: Added critical instruction to README about manually initializing dependency injection in `main.dart`.
 
 ## 0.2.6
+
 - Refactor: Updated `InternetConnectionChecker` to use `.instance` in core DI template.
 - Refactor: Reverted `RemoteDataSourceImpl` to use constructor call `()` instead of `instance` in feature DI template.
 

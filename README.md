@@ -3,25 +3,25 @@
 [![Pub Version](https://img.shields.io/pub/v/packed?color=blue)](https://pub.dev/packages/packed)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
-A powerful CLI tool to rapidly generate Flutter feature structures following **Clean Architecture** and the **BLoC/Cubit** pattern. Stop wasting time on boilerplate and focus on building features.
+A CLI to create Flutter apps with **Clean Architecture** and **BLoC/Cubit**, and to keep adding features to them without writing boilerplate.
 
 ---
 
 ## 🚀 Features
 
-- 🏗️ **Clean Architecture**: Automatically generates Data, Domain, and Presentation layers.
-- 📦 **Auto-Dependencies**: Automatically installs `flutter_bloc`, `get_it`, `equatable`, and `dartz` if they are missing.
-- 💉 **Dependency Injection**: Automatic `get_it` registration for all layers (Datasources, Repositories, Usecases, and Cubits).
-- 🧩 **Modular Structure**: Each feature is self-contained with its own DI file for better maintainability.
-- ⚡ **Standalone Usecases**: Generate new usecases for existing features with automatic DI registration.
-- 📏 **Smart Naming**: Automatically handles `snake_case` for files and `PascalCase` for classes.
+- 🏁 **Full app template**: `packed create` gives you a running app with environments, routing, networking, theming, localization, tests and CI.
+- 🏗️ **Clean Architecture**: Generates Data, Domain, and Presentation layers.
+- 🧪 **Tests included**: Every feature comes with repository, usecase and Cubit/Bloc tests.
+- 💉 **Dependency Injection**: Automatic `get_it` registration for all layers.
+- 🧭 **Routing**: New features are added to the `go_router` configuration of created apps.
+- 📦 **Auto-Dependencies**: Installs only the packages your project is missing.
+- 🛡️ **Safe**: Never overwrites your code unless you pass `--force`.
 
 ---
 
 ## 📥 Installation
 
 ```bash
-# From pub.dev
 dart pub global activate packed
 ```
 
@@ -29,48 +29,72 @@ dart pub global activate packed
 
 ## 🛠️ Usage
 
-> **Note:** All commands must be run from the **root directory** of your Flutter project.
+### 1. Create an App
 
-### 1. Initialize Project
+```bash
+packed create my_app
+```
 
-Sets up the core folder structure (`lib/core/`), base classes (Failures, UseCases), and a global Dependency Injection container.
+| Option | Description |
+| --- | --- |
+| `-o, --output-directory` | Where to create the project folder |
+| `--org` | Organization, such as `com.acme` (default `com.example`) |
+| `--description` | Project description |
+| `--platforms` | Comma-separated platforms, such as `android,ios` |
+| `-s, --state` | `cubit` (default) or `bloc` for the home feature |
+
+**What you get:**
+
+```text
+my_app/
+├── .github/workflows/ci.yaml   # Format, analyze and test
+├── lib/
+│   ├── app/                    # The root widget
+│   ├── core/                   # Config, errors, network, router, theme, usecases
+│   ├── features/home/          # A working example feature
+│   ├── l10n/                   # Translations
+│   ├── bootstrap.dart          # Startup shared by all environments
+│   ├── injection_container.dart
+│   ├── main.dart
+│   └── main_development.dart, main_staging.dart, main_production.dart
+└── test/
+```
+
+The environments differ in Dart configuration only. Native Android flavors and iOS schemes are not generated.
+
+> The commands below must be run from the **root directory** of a Flutter project.
+
+### 2. Add Packed to an Existing Project
+
+Apps made with `packed create` don't need this step.
 
 ```bash
 packed generate init
 ```
 
-**This command will create:**
+Creates the core layer and `lib/injection_container.dart`. Then initialize the container in your `main.dart`, or the generated pages will crash:
 
-- `lib/core/error/failures.dart`
-- `lib/core/usecases/usecase.dart`
-- `lib/core/network/network_info.dart`
-- `lib/injection_container.dart`
+```dart
+import 'injection_container.dart' as di;
 
-> [!IMPORTANT] > **CRITICAL:** After running `init` or `feature <feature_name>`, you **must** manually call the initialization function in your `main.dart` file. Otherwise, dependency injection will not work and your app will crash.
->
-> ```dart
-> import 'injection_container.dart' as di;
->
-> void main() async {
->   WidgetsFlutterBinding.ensureInitialized();
->   await di.init(); // Initialize dependencies
->   runApp(const MyApp());
-> }
-> ```
-
-### 2. Generate a New Feature
-
-Generates a complete Clean Architecture folder structure with all necessary boilerplate code. You will be prompted to choose between **Cubit** or **Bloc** for state management.
-
-```bash
-packed generate feature <feature_name>
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await di.init(); // Initialize dependencies
+  runApp(const MyApp());
+}
 ```
 
-**Example:**
+### 3. Generate a Feature
 
 ```bash
-packed generate feature Home
+packed generate feature home
 ```
+
+| Option | Description |
+| --- | --- |
+| `-s, --state` | `cubit` or `bloc`. Asks when omitted |
+| `--no-tests` | Don't generate tests |
+| `-f, --force` | Overwrite the generated files of an existing feature |
 
 **Generated Structure:**
 
@@ -88,13 +112,12 @@ lib/features/home/
 │   ├── cubit/ (or bloc/)
 │   │   ├── home_cubit.dart & home_state.dart
 │   │   └── (or home_bloc.dart, home_event.dart & home_state.dart)
-│   ├── pages/home_page.dart & home_view.dart
-│   └── widgets/
+│   └── pages/home_page.dart & home_view.dart
 └── di/
     └── home_di.dart (Dependency Injection)
 ```
 
-### 3. Generate a Standalone Usecase
+### 4. Generate a Standalone Usecase
 
 Adds a new usecase to an existing feature and automatically registers it in the feature's DI file.
 

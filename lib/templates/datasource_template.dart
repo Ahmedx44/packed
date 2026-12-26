@@ -14,13 +14,10 @@ abstract class ${pascal}RemoteDataSource {
 }
 
 class ${pascal}RemoteDataSourceImpl implements ${pascal}RemoteDataSource {
-  // final HttpClient client;
-  // ${pascal}RemoteDataSourceImpl(this.client);
-
   @override
   Future<${pascal}Model> get$pascal() async {
-    // TODO: Implement remote data source
-    return const ${pascal}Model();
+    // TODO: Replace this sample with a real request.
+    return const ${pascal}Model(id: '1');
   }
 }
 ''';

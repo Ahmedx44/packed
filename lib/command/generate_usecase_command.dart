@@ -1,44 +1,74 @@
-import 'dart:io';
-import 'package:packed/command/generate_init_command.dart';
-import 'package:packed/utils/utils.dart';
+import 'package:args/command_runner.dart';
+import 'package:mason_logger/mason_logger.dart';
 import 'package:packed/templates/usecase_template.dart';
+import 'package:packed/utils/project.dart';
+import 'package:packed/utils/utils.dart';
 
 /// A command to generate a new usecase for an existing feature.
-class GenerateUsecaseCommand {
-  /// Runs the command to generate a usecase with [usecaseName] for [featureName].
-  void run(String usecaseName, String featureName) {
-    if (!Utils.isInitialized()) {
-      print('⚠️ Project not initialized. Initializing with core layers...');
-      GenerateInitCommand().run();
+class GenerateUsecaseCommand extends Command<int> {
+  /// Creates the command.
+  GenerateUsecaseCommand(this._project);
+
+  final Project Function() _project;
+
+  @override
+  String get name => 'usecase';
+
+  @override
+  String get description => 'Add a usecase to an existing feature.';
+
+  @override
+  String get invocation =>
+      'packed generate usecase <usecase-name> <feature-name>';
+
+  @override
+  Future<int> run() async {
+    final rest = argResults!.rest;
+    if (rest.length != 2) {
+      usageException('Expected a usecase name and a feature name.');
+    }
+    final usecase = Utils.snake(rest[0]);
+    final feature = Utils.snake(rest[1]);
+    for (final name in [usecase, feature]) {
+      if (!Utils.isValidName(name)) {
+        usageException('"$name" is not a valid name.');
+      }
     }
 
-    final nameSnake = Utils.snake(usecaseName);
-    final namePascal = Utils.pascal(usecaseName);
-    final featureSnake = Utils.snake(featureName);
-    final featurePascal = Utils.pascal(featureName);
-
-    final basePath = 'lib/features/$featureSnake';
-    final usecasePath = '$basePath/domain/usecases/${nameSnake}_usecase.dart';
-    final diPath = '$basePath/di/${featureSnake}_di.dart';
-
-    Utils.addDependencies();
-
-    if (!Directory(basePath).existsSync()) {
-      print('Feature "$featurePascal" does not exist');
-      return;
+    final project = _project()..ensureExists();
+    final base = 'lib/features/$feature';
+    final diPath = '$base/di/${feature}_di.dart';
+    if (!project
+        .file('$base/domain/repositories/${feature}_repository.dart')
+        .existsSync()) {
+      throw PackedException(
+        'Feature "$feature" does not exist. '
+        'Create it with "packed generate feature $feature".',
+      );
+    }
+    final path = '$base/domain/usecases/${usecase}_usecase.dart';
+    if (project.file(path).existsSync()) {
+      throw PackedException('$path already exists.');
     }
 
-    // Create usecase file
-    Utils.createFile(
-      usecasePath,
-      UsecaseTemplate.usecaseTemplate(nameSnake, featureSnake),
-    );
-
-    // Update DI file
-    Utils.updateDi(diPath, nameSnake, featureSnake);
-
-    print(
-      'Usecase "$namePascal" generated and registered in "$featurePascal" feature',
-    );
+    project.write(path, UsecaseTemplate.usecaseTemplate(usecase, feature));
+    if (project.file(diPath).existsSync()) {
+      project.edit(diPath, (source) {
+        final registration =
+            '  sl.registerLazySingleton('
+            '() => ${Utils.pascal(usecase)}UseCase(sl()));';
+        final edited = Utils.addImport(
+          source,
+          "import '../domain/usecases/${usecase}_usecase.dart';",
+        );
+        return Utils.insertAfterMarker(edited, '// Usecases', registration) ??
+            Utils.insertBeforeLastBrace(edited, registration);
+      });
+    } else {
+      project.logger.warn('$diPath not found. Register the usecase yourself.');
+    }
+    await project.formatWritten();
+    project.logger.success('Usecase generated at $path');
+    return ExitCode.success.code;
   }
 }

@@ -8,6 +8,7 @@ class BlocTemplate {
 
     return '''
 import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../../../core/usecases/usecase.dart';
 import '${name}_event.dart';
 import '${name}_state.dart';
 import '../../domain/usecases/get_${name}_usecase.dart';
@@ -23,7 +24,17 @@ class ${pascal}Bloc extends Bloc<${pascal}Event, ${pascal}State> {
     Get${pascal}Event event,
     Emitter<${pascal}State> emit,
   ) async {
-    // TODO: Implement event handler
+    emit(state.copyWith(status: ${pascal}Status.loading));
+    final result = await get${pascal}UseCase(NoParams());
+    emit(
+      result.fold(
+        (failure) => state.copyWith(
+          status: ${pascal}Status.failure,
+          error: failure.message,
+        ),
+        (data) => state.copyWith(status: ${pascal}Status.success, data: data),
+      ),
+    );
   }
 }
 ''';
