@@ -31,7 +31,13 @@ class Utils {
     if (imports.isEmpty) return '$importLine\n\n$source';
     final end = imports.last.end;
     final before = source.substring(0, end);
-    final separator = before.endsWith('\n') ? '' : '\n';
+    final startsRelativeGroup =
+        imports.last[0]!.contains("'package:") &&
+        !importLine.contains("'package:");
+    final separator =
+        (before.endsWith('\n') ? '' : '\n') +
+        // The formatter separates package imports from relative ones.
+        (startsRelativeGroup ? '\n' : '');
     return '$before$separator$importLine\n${source.substring(end)}';
   }
 

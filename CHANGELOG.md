@@ -1,3 +1,8 @@
+## 0.4.0
+
+- Feature: Added the `simple` architecture, which generates a model, a repository, a Cubit or Bloc, and one page per feature. Choose it with `--architecture simple` or from the prompt in `packed create` and `packed generate init`.
+- Feature: The choice is saved in `packed.yaml` and used for new features. Pass `--architecture` to `packed generate feature` to choose another one for a single feature. Existing projects stay clean.
+
 ## 0.3.0
 
 - Feature: Added `packed create <project-name>` to create a complete Clean Architecture app with environments, routing, networking, theming, localization, tests and CI.

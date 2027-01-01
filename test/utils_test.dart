@@ -33,6 +33,13 @@ void main() {
       );
     });
 
+    test('separates relative imports from package imports', () {
+      expect(
+        Utils.addImport("import 'package:a/a.dart';\n", "import 'b.dart';"),
+        "import 'package:a/a.dart';\n\nimport 'b.dart';\n",
+      );
+    });
+
     test('is idempotent', () {
       const source = "import 'a.dart';\n";
       expect(Utils.addImport(source, "import 'a.dart';"), source);

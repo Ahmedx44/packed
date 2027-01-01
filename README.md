@@ -3,15 +3,15 @@
 [![Pub Version](https://img.shields.io/pub/v/packed?color=blue)](https://pub.dev/packages/packed)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
-A CLI to create Flutter apps with **Clean Architecture** and **BLoC/Cubit**, and to keep adding features to them without writing boilerplate.
+A CLI to create Flutter apps with **Clean Architecture** or a lighter **simple** structure, using **BLoC/Cubit**, and to keep adding features to them without writing boilerplate.
 
 ---
 
 ## 🚀 Features
 
 - 🏁 **Full app template**: `packed create` gives you a running app with environments, routing, networking, theming, localization, tests and CI.
-- 🏗️ **Clean Architecture**: Generates Data, Domain, and Presentation layers.
-- 🧪 **Tests included**: Every feature comes with repository, usecase and Cubit/Bloc tests.
+- 🏗️ **Clean or simple**: Full Data, Domain, and Presentation layers, or just a model, repository, Cubit/Bloc and page.
+- 🧪 **Tests included**: Every feature comes with Cubit/Bloc tests and tests for its data and usecases.
 - 💉 **Dependency Injection**: Automatic `get_it` registration for all layers.
 - 🧭 **Routing**: New features are added to the `go_router` configuration of created apps.
 - 📦 **Auto-Dependencies**: Installs only the packages your project is missing.
@@ -37,6 +37,7 @@ packed create my_app
 
 | Option | Description |
 | --- | --- |
+| `-a, --architecture` | `clean` or `simple`. Asks when omitted |
 | `-o, --output-directory` | Where to create the project folder |
 | `--org` | Organization, such as `com.acme` (default `com.example`) |
 | `--description` | Project description |
@@ -64,6 +65,17 @@ The environments differ in Dart configuration only. Native Android flavors and i
 
 > The commands below must be run from the **root directory** of a Flutter project.
 
+### Clean or Simple?
+
+| | `clean` | `simple` |
+| --- | --- | --- |
+| Files per Cubit feature | 11, plus 3 tests | 5, plus 2 tests |
+| Data | Entity, model, data source, repository contract and implementation | Model and repository |
+| Logic | Usecase, then Cubit/Bloc | Cubit/Bloc calls the repository |
+| Errors | `Either<Failure, T>` | Exceptions, caught in the Cubit/Bloc |
+
+Packed saves the choice in `packed.yaml` and uses it for new features. Both kinds can live in the same app. Projects without `packed.yaml` are clean.
+
 ### 2. Add Packed to an Existing Project
 
 Apps made with `packed create` don't need this step.
@@ -72,7 +84,7 @@ Apps made with `packed create` don't need this step.
 packed generate init
 ```
 
-Creates the core layer and `lib/injection_container.dart`. Then initialize the container in your `main.dart`, or the generated pages will crash:
+Asks for an architecture, then creates `lib/injection_container.dart` and, for `clean`, the core layer. Then initialize the container in your `main.dart`, or the generated pages will crash:
 
 ```dart
 import 'injection_container.dart' as di;
@@ -92,11 +104,25 @@ packed generate feature home
 
 | Option | Description |
 | --- | --- |
+| `-a, --architecture` | `clean` or `simple`. Defaults to that of the project |
 | `-s, --state` | `cubit` or `bloc`. Asks when omitted |
 | `--no-tests` | Don't generate tests |
 | `-f, --force` | Overwrite the generated files of an existing feature |
 
-**Generated Structure:**
+**Generated structure with `simple`:**
+
+```text
+lib/features/home/
+├── data/
+│   ├── home_model.dart
+│   └── home_repository.dart
+├── cubit/ (or bloc/)
+│   ├── home_cubit.dart
+│   └── home_state.dart
+└── home_page.dart
+```
+
+**Generated structure with `clean`:**
 
 ```text
 lib/features/home/
@@ -119,7 +145,7 @@ lib/features/home/
 
 ### 4. Generate a Standalone Usecase
 
-Adds a new usecase to an existing feature and automatically registers it in the feature's DI file.
+Adds a new usecase to an existing `clean` feature and automatically registers it in the feature's DI file.
 
 ```bash
 packed generate usecase <usecase_name> <feature_name>
@@ -139,7 +165,7 @@ packed generate usecase UpdateProfile Home
 
 ---
 
-## 🏛️ Architecture Overview
+## 🏛️ Clean Architecture Overview
 
 ### 🎨 Presentation Layer
 

@@ -1,10 +1,14 @@
+import 'package:packed/utils/architecture.dart';
+
 /// Templates for the app shell written by `packed create`.
 class AppTemplate {
   /// Returns every app-level file for package [name], keyed by path.
   static Map<String, String> files(
     String name, {
     required String materialImport,
+    required Architecture architecture,
   }) {
+    final isClean = architecture == Architecture.clean;
     final title = name
         .split('_')
         .map((word) => word[0].toUpperCase() + word.substring(1))
@@ -14,7 +18,7 @@ class AppTemplate {
       for (final environment in ['development', 'staging', 'production'])
         'lib/main_$environment.dart': _environmentMain(environment),
       'lib/bootstrap.dart': _bootstrap,
-      'lib/injection_container.dart': _container,
+      'lib/injection_container.dart': _container(isClean: isClean),
       'lib/app/app.dart': _app(materialImport),
       'lib/core/config/app_config.dart': _config,
       'lib/core/network/dio_client.dart': _dioClient,
@@ -29,10 +33,10 @@ class AppTemplate {
           '}\n',
       'l10n.yaml': _l10nConfig,
       'analysis_options.yaml': _analysisOptions,
-      'test/app/app_test.dart': _appTest(name),
+      'test/app/app_test.dart': _appTest(name, isClean: isClean),
       '.github/workflows/ci.yaml': _ci,
       '.vscode/launch.json': _launch,
-      'README.md': _readme(name, title),
+      'README.md': _readme(title, isClean: isClean),
     };
   }
 
@@ -83,28 +87,25 @@ Future<void> bootstrap(AppConfig config) async {
 }
 ''';
 
-  static const _container = '''
+  static String _container({required bool isClean}) =>
+      '''
 import 'package:dio/dio.dart';
 import 'package:get_it/get_it.dart';
 import 'package:go_router/go_router.dart';
-import 'package:internet_connection_checker/internet_connection_checker.dart';
-import 'core/config/app_config.dart';
+${isClean ? "import 'package:internet_connection_checker/internet_connection_checker.dart';\n" : ''}import 'core/config/app_config.dart';
 import 'core/network/dio_client.dart';
-import 'core/network/network_info.dart';
-import 'core/router/app_router.dart';
+${isClean ? "import 'core/network/network_info.dart';\n" : ''}import 'core/router/app_router.dart';
 
 final sl = GetIt.instance;
 
 Future<void> init(AppConfig config) async {
   //! Core
   sl.registerSingleton<AppConfig>(config);
-  sl.registerLazySingleton<NetworkInfo>(() => NetworkInfoImpl(sl()));
-  sl.registerLazySingleton<GoRouter>(createRouter);
+${isClean ? '  sl.registerLazySingleton<NetworkInfo>(() => NetworkInfoImpl(sl()));\n' : ''}  sl.registerLazySingleton<GoRouter>(createRouter);
 
   //! External
   sl.registerLazySingleton<Dio>(() => createDio(sl()));
-  sl.registerLazySingleton(() => InternetConnectionChecker.instance);
-
+${isClean ? '  sl.registerLazySingleton(() => InternetConnectionChecker.instance);\n' : ''}
   // Features will be registered here
 }
 ''';
@@ -252,12 +253,12 @@ analyzer:
     - lib/l10n/gen/**
 ''';
 
-  static String _appTest(String name) =>
+  static String _appTest(String name, {required bool isClean}) =>
       '''
 import 'package:flutter_test/flutter_test.dart';
 import 'package:$name/app/app.dart';
 import 'package:$name/core/config/app_config.dart';
-import 'package:$name/features/home/presentation/pages/home_page.dart';
+import 'package:$name/features/home/${isClean ? 'presentation/pages/' : ''}home_page.dart';
 import 'package:$name/injection_container.dart' as di;
 
 void main() {
@@ -326,7 +327,30 @@ jobs:
 }
 ''';
 
-  static String _readme(String name, String title) =>
+  static const _cleanTree = '''
+├── features/<feature>/
+│   ├── data/                 # Data sources, models, repository implementations
+│   ├── domain/               # Entities, repository contracts, usecases
+│   ├── presentation/         # Cubits or blocs, pages, widgets
+│   └── di/                   # Dependency registration
+''';
+
+  static const _simpleTree = '''
+├── features/<feature>/
+│   ├── data/                 # Model and repository
+│   ├── cubit/ or bloc/       # State management
+│   └── <feature>_page.dart   # UI
+''';
+
+  static const _cleanRule = '''
+`presentation` and `data` depend on `domain`, never the other way around.
+''';
+
+  static const _simpleRule = '''
+Pages talk to Cubits or Blocs, and those talk to repositories.
+''';
+
+  static String _readme(String title, {required bool isClean}) =>
       '''
 # $title
 
@@ -351,25 +375,21 @@ native Android flavors and iOS schemes.
 ```text
 lib/
 ├── app/                      # The root widget
-├── core/                     # Config, errors, network, router, theme
-├── features/<feature>/
-│   ├── data/                 # Data sources, models, repository implementations
-│   ├── domain/               # Entities, repository contracts, usecases
-│   ├── presentation/         # Cubits or blocs, pages, widgets
-│   └── di/                   # Dependency registration
-├── l10n/                     # Translations
+├── core/                     # Config, network, router, theme
+${isClean ? _cleanTree : _simpleTree}├── l10n/                     # Translations
 ├── bootstrap.dart            # Startup shared by all environments
 └── injection_container.dart  # Dependency container
 ```
 
-`presentation` and `data` depend on `domain`, never the other way around.
-
+${isClean ? _cleanRule : _simpleRule}
 ## Add code
 
 ```bash
 packed generate feature profile
-packed generate usecase update_profile profile
-```
+${isClean ? 'packed generate usecase update_profile profile\n' : ''}```
+
+New features use the architecture in `packed.yaml`. Pass `--architecture clean`
+or `--architecture simple` to choose another one for a single feature.
 
 ## Translate
 

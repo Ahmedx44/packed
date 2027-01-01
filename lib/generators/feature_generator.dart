@@ -9,9 +9,11 @@ import 'package:packed/templates/model_template.dart';
 import 'package:packed/templates/page_template.dart';
 import 'package:packed/templates/repository_impl_template.dart';
 import 'package:packed/templates/repository_template.dart';
+import 'package:packed/templates/simple_feature_template.dart';
 import 'package:packed/templates/state_template.dart';
 import 'package:packed/templates/usecase_template.dart';
 import 'package:packed/templates/view_template.dart';
+import 'package:packed/utils/architecture.dart';
 import 'package:packed/utils/project.dart';
 import 'package:packed/utils/utils.dart';
 
@@ -30,14 +32,53 @@ void generateFeature(
   Project project,
   String feature, {
   required bool isBloc,
+  required Architecture architecture,
   bool tests = true,
   bool overwrite = false,
+}) {
+  final isClean = architecture == Architecture.clean;
+  final files = isClean
+      ? _cleanFiles(project, feature, isBloc: isBloc, tests: tests)
+      : _simpleFiles(project, feature, isBloc: isBloc, tests: tests);
+  for (final MapEntry(key: path, value: content) in files.entries) {
+    project.write(path, content, overwrite: overwrite);
+  }
+
+  if (isClean) {
+    _registerCleanFeature(project, feature);
+  } else {
+    _registerSimpleFeature(project, feature, isBloc: isBloc);
+  }
+  _registerRoute(
+    project,
+    feature,
+    isClean
+        ? 'presentation/pages/${feature}_page.dart'
+        : '${feature}_page.dart',
+  );
+}
+
+/// The architecture of the existing [feature], or null when there is none.
+Architecture? existingArchitecture(Project project, String feature) {
+  final base = 'lib/features/$feature';
+  if (project.hasDirectory('$base/domain')) return Architecture.clean;
+  if (project.file('$base/data/${feature}_repository.dart').existsSync()) {
+    return Architecture.simple;
+  }
+  return null;
+}
+
+Map<String, String> _cleanFiles(
+  Project project,
+  String feature, {
+  required bool isBloc,
+  required bool tests,
 }) {
   final base = 'lib/features/$feature';
   final folder = isBloc ? 'bloc' : 'cubit';
   final presentation = '$base/presentation';
 
-  final files = {
+  return {
     '$base/di/${feature}_di.dart': DiTemplate.diTemplate(
       feature,
       isBloc: isBloc,
@@ -81,12 +122,44 @@ void generateFeature(
         RepositoryImplTemplate.repositoryImplTemplate(feature),
     if (tests) ..._testFiles(project.packageName, feature, folder, isBloc),
   };
-  for (final MapEntry(key: path, value: content) in files.entries) {
-    project.write(path, content, overwrite: overwrite);
-  }
+}
 
-  _registerInContainer(project, feature);
-  _registerRoute(project, feature);
+Map<String, String> _simpleFiles(
+  Project project,
+  String feature, {
+  required bool isBloc,
+  required bool tests,
+}) {
+  final base = 'lib/features/$feature';
+  final testBase = 'test/features/$feature';
+  final folder = isBloc ? 'bloc' : 'cubit';
+  final package = project.packageName;
+  return {
+    '$base/data/${feature}_model.dart': SimpleFeatureTemplate.model(feature),
+    '$base/data/${feature}_repository.dart': SimpleFeatureTemplate.repository(
+      feature,
+    ),
+    if (isBloc) ...{
+      '$base/bloc/${feature}_bloc.dart': SimpleFeatureTemplate.bloc(feature),
+      '$base/bloc/${feature}_event.dart': EventTemplate.eventTemplate(feature),
+    } else
+      '$base/cubit/${feature}_cubit.dart': SimpleFeatureTemplate.cubit(feature),
+    '$base/$folder/${feature}_state.dart': StateTemplate.stateTemplate(
+      feature,
+      isSimple: true,
+    ),
+    '$base/${feature}_page.dart': SimpleFeatureTemplate.page(
+      feature,
+      isBloc: isBloc,
+      materialImport: project.materialImport,
+    ),
+    if (tests) ...{
+      '$testBase/data/${feature}_model_test.dart':
+          SimpleFeatureTemplate.modelTest(package, feature),
+      '$testBase/$folder/${feature}_${folder}_test.dart':
+          SimpleFeatureTemplate.stateTest(package, feature, isBloc: isBloc),
+    },
+  };
 }
 
 Map<String, String> _testFiles(
@@ -106,7 +179,7 @@ Map<String, String> _testFiles(
   };
 }
 
-void _registerInContainer(Project project, String feature) {
+void _registerCleanFeature(Project project, String feature) {
   project.edit(_containerPath, (source) {
     final edited = Utils.addImport(
       source,
@@ -118,7 +191,42 @@ void _registerInContainer(Project project, String feature) {
   });
 }
 
-void _registerRoute(Project project, String feature) {
+void _registerSimpleFeature(
+  Project project,
+  String feature, {
+  required bool isBloc,
+}) {
+  final pascal = Utils.pascal(feature);
+  final folder = isBloc ? 'bloc' : 'cubit';
+  final stateClass = '$pascal${isBloc ? 'Bloc' : 'Cubit'}';
+  final repository = '${pascal}Repository';
+  final registrations = {
+    repository: (
+      'data/${feature}_repository.dart',
+      '  sl.registerLazySingleton($repository.new);',
+    ),
+    stateClass: (
+      '$folder/${feature}_$folder.dart',
+      '  sl.registerFactory(() => $stateClass(repository: sl()));',
+    ),
+  };
+  project.edit(_containerPath, (source) {
+    var edited = source;
+    for (final MapEntry(key: type, value: (path, line))
+        in registrations.entries) {
+      // Registering a type twice crashes at startup, so leave any existing
+      // registration alone, even if it was edited.
+      if (RegExp('\\b$type\\b').hasMatch(edited)) continue;
+      edited = Utils.addImport(edited, "import 'features/$feature/$path';");
+      edited =
+          Utils.insertAfterMarker(edited, featuresMarker, line) ??
+          Utils.insertBeforeLastBrace(edited, line);
+    }
+    return edited;
+  });
+}
+
+void _registerRoute(Project project, String feature, String pagePath) {
   if (!project.file(_routerPath).existsSync()) return;
   final page = '${Utils.pascal(feature)}Page';
   project.edit(_routerPath, (source) {
@@ -136,8 +244,7 @@ void _registerRoute(Project project, String feature) {
     }
     return Utils.addImport(
       edited,
-      "import '../../features/$feature/presentation/pages/"
-      "${feature}_page.dart';",
+      "import '../../features/$feature/$pagePath';",
     );
   });
 }

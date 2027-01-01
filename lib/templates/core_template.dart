@@ -1,3 +1,5 @@
+import 'package:packed/utils/architecture.dart';
+
 /// A template class for core project files.
 class CoreTemplate {
   /// Returns the template for the Failure class.
@@ -62,7 +64,18 @@ class NetworkInfoImpl implements NetworkInfo {
   }
 
   /// Returns the template for the main injection container file.
-  static String injectionContainerTemplate() {
+  static String injectionContainerTemplate(Architecture architecture) {
+    if (architecture == Architecture.simple) {
+      return '''
+import 'package:get_it/get_it.dart';
+
+final sl = GetIt.instance;
+
+Future<void> init() async {
+  // Features will be registered here
+}
+''';
+    }
     return '''
 import 'package:get_it/get_it.dart';
 import 'package:internet_connection_checker/internet_connection_checker.dart';

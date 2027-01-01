@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:mason_logger/mason_logger.dart';
+import 'package:packed/utils/architecture.dart';
 import 'package:path/path.dart' as p;
 import 'package:yaml/yaml.dart';
 
@@ -54,10 +55,47 @@ class Project {
   /// The file at the project-relative [path].
   File file(String path) => File(p.join(root.path, path));
 
-  /// Whether the core layer and the DI container exist.
+  /// Whether the project-relative [path] is an existing directory.
+  bool hasDirectory(String path) =>
+      Directory(p.join(root.path, path)).existsSync();
+
+  /// Whether the DI container and, in clean projects, the core layer exist.
   bool get isInitialized =>
-      Directory(p.join(root.path, 'lib/core')).existsSync() &&
-      file('lib/injection_container.dart').existsSync();
+      file('lib/injection_container.dart').existsSync() &&
+      (hasDirectory('lib/core') || file(_settingsPath).existsSync());
+
+  static const _settingsPath = 'packed.yaml';
+
+  /// The architecture of this project, or null when it isn't initialized.
+  ///
+  /// Projects from before `packed.yaml` existed are clean.
+  Architecture? get architecture {
+    final settings = file(_settingsPath);
+    if (!settings.existsSync()) {
+      return isInitialized ? Architecture.clean : null;
+    }
+    Object? yaml;
+    try {
+      yaml = loadYaml(settings.readAsStringSync());
+    } on YamlException catch (e) {
+      throw PackedException('Could not read $_settingsPath: ${e.message}');
+    }
+    final name = yaml is YamlMap ? yaml['architecture'] : null;
+    return Architecture.values.asNameMap()[name] ??
+        (throw const PackedException(
+          '$_settingsPath must contain "architecture: clean" or '
+          '"architecture: simple".',
+        ));
+  }
+
+  /// Records [architecture] as the default for new features.
+  void saveArchitecture(Architecture architecture) => write(
+    _settingsPath,
+    '# Settings for Packed CLI.\n'
+    '# The architecture of new features: clean or simple.\n'
+    'architecture: ${architecture.name}\n',
+    overwrite: true,
+  );
 
   /// Throws unless [root] contains a `pubspec.yaml`.
   void ensureExists() {

@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:args/command_runner.dart';
 import 'package:mason_logger/mason_logger.dart';
 import 'package:packed/generators/app_generator.dart';
+import 'package:packed/utils/architecture.dart';
 import 'package:packed/utils/project.dart';
 import 'package:packed/utils/utils.dart';
 import 'package:path/path.dart' as p;
@@ -11,6 +12,10 @@ import 'package:path/path.dart' as p;
 class CreateCommand extends Command<int> {
   /// Creates the command.
   CreateCommand(this._logger, this._runProcess, this._workingDirectory) {
+    addArchitectureOption(
+      argParser,
+      help: 'How much structure features have. Asks when omitted.',
+    );
     argParser
       ..addOption(
         'output-directory',
@@ -49,7 +54,8 @@ class CreateCommand extends Command<int> {
   String get name => 'create';
 
   @override
-  String get description => 'Create a Clean Architecture Flutter app.';
+  String get description =>
+      'Create a Flutter app with clean or simple architecture.';
 
   @override
   String get invocation => 'packed create <project-name> [arguments]';
@@ -76,6 +82,7 @@ class CreateCommand extends Command<int> {
         (!root.existsSync() || root.listSync().isNotEmpty)) {
       throw PackedException('${root.path} already exists and is not empty.');
     }
+    final architecture = architectureFrom(args) ?? askForArchitecture(_logger);
     parent.createSync(recursive: true);
 
     final platforms = args.multiOption('platforms');
@@ -94,10 +101,11 @@ class CreateCommand extends Command<int> {
       Project(root, _logger, _runProcess),
       name: name,
       isBloc: args.option('state') == 'bloc',
+      architecture: architecture,
     );
 
     _logger
-      ..success('Created $name')
+      ..success('Created $name with the ${architecture.name} architecture')
       ..info('')
       ..info('  cd ${p.relative(root.path, from: _workingDirectory.path)}')
       ..info('  flutter run')

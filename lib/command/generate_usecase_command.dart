@@ -1,6 +1,8 @@
 import 'package:args/command_runner.dart';
 import 'package:mason_logger/mason_logger.dart';
+import 'package:packed/generators/feature_generator.dart';
 import 'package:packed/templates/usecase_template.dart';
+import 'package:packed/utils/architecture.dart';
 import 'package:packed/utils/project.dart';
 import 'package:packed/utils/utils.dart';
 
@@ -15,7 +17,8 @@ class GenerateUsecaseCommand extends Command<int> {
   String get name => 'usecase';
 
   @override
-  String get description => 'Add a usecase to an existing feature.';
+  String get description =>
+      'Add a usecase to a feature with the clean architecture.';
 
   @override
   String get invocation =>
@@ -37,6 +40,13 @@ class GenerateUsecaseCommand extends Command<int> {
 
     final project = _project()..ensureExists();
     final base = 'lib/features/$feature';
+    if (existingArchitecture(project, feature) == Architecture.simple) {
+      throw PackedException(
+        'Feature "$feature" uses the simple architecture, which has no '
+        'usecases. Add a method to '
+        '$base/data/${feature}_repository.dart instead.',
+      );
+    }
     final diPath = '$base/di/${feature}_di.dart';
     if (!project
         .file('$base/domain/repositories/${feature}_repository.dart')

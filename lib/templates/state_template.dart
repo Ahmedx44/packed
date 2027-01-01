@@ -3,18 +3,22 @@ import 'package:packed/utils/utils.dart';
 /// A template class for State files.
 class StateTemplate {
   /// Returns the template for a State class with the given [name].
-  static String stateTemplate(String name) {
+  static String stateTemplate(String name, {bool isSimple = false}) {
     final pascal = Utils.pascal(name);
+    final data = isSimple ? '${pascal}Model' : '${pascal}Entity';
+    final dataImport = isSimple
+        ? '../data/${name}_model.dart'
+        : '../../domain/entities/${name}_entity.dart';
 
     return '''
 import 'package:equatable/equatable.dart';
-import '../../domain/entities/${name}_entity.dart';
+import '$dataImport';
 
 enum ${pascal}Status { initial, loading, success, failure }
 
 class ${pascal}State extends Equatable {
   final ${pascal}Status status;
-  final ${pascal}Entity? data;
+  final $data? data;
   final String? error;
 
   const ${pascal}State({
@@ -26,7 +30,7 @@ class ${pascal}State extends Equatable {
   /// Copies the state. [error] is cleared unless it is passed again.
   ${pascal}State copyWith({
     ${pascal}Status? status,
-    ${pascal}Entity? data,
+    $data? data,
     String? error,
   }) {
     return ${pascal}State(

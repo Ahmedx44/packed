@@ -17,7 +17,7 @@ class PackedCli extends CommandRunner<int> {
     ProcessRunner processRunner = runProcess,
     Directory? workingDirectory,
   }) : _logger = logger ?? Logger(),
-       super('packed', 'Create and grow Clean Architecture Flutter apps.') {
+       super('packed', 'Create Flutter apps and add features to them.') {
     final directory = workingDirectory ?? Directory.current;
     argParser.addFlag(
       'version',

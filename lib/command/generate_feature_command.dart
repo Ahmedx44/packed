@@ -1,9 +1,8 @@
-import 'dart:io';
-
 import 'package:args/command_runner.dart';
 import 'package:mason_logger/mason_logger.dart';
 import 'package:packed/generators/core_generator.dart';
 import 'package:packed/generators/feature_generator.dart';
+import 'package:packed/utils/architecture.dart';
 import 'package:packed/utils/project.dart';
 import 'package:packed/utils/utils.dart';
 
@@ -11,6 +10,11 @@ import 'package:packed/utils/utils.dart';
 class GenerateFeatureCommand extends Command<int> {
   /// Creates the command.
   GenerateFeatureCommand(this._project) {
+    addArchitectureOption(
+      argParser,
+      help:
+          'The architecture of this feature. Defaults to that of the project.',
+    );
     argParser
       ..addOption(
         'state',
@@ -33,7 +37,8 @@ class GenerateFeatureCommand extends Command<int> {
   String get name => 'feature';
 
   @override
-  String get description => 'Generate a feature with all three layers.';
+  String get description =>
+      'Generate a feature with state management and tests.';
 
   @override
   String get invocation => 'packed generate feature <feature-name> [arguments]';
@@ -52,26 +57,49 @@ class GenerateFeatureCommand extends Command<int> {
     final project = _project()..ensureExists();
     final force = args.flag('force');
     final path = 'lib/features/$feature';
-    if (!force && Directory('${project.root.path}/$path').existsSync()) {
+    if (!force && project.hasDirectory(path)) {
       throw PackedException(
         '$path already exists. Use --force to overwrite its generated files.',
       );
     }
 
-    final state = args.option('state') ?? _askForState(project.logger);
-    if (!project.isInitialized) {
-      project.logger.info('Project not initialized. Adding core layers.');
-      await initializeProject(project);
+    final existing = existingArchitecture(project, feature);
+    final architecture =
+        architectureFrom(args) ??
+        existing ??
+        project.architecture ??
+        askForArchitecture(project.logger);
+    if (existing != null && existing != architecture) {
+      throw PackedException(
+        '$path uses the ${existing.name} architecture and cannot be '
+        'regenerated as ${architecture.name}. Remove the feature first.',
+      );
     }
+
+    final state =
+        args.option('state') ??
+        askChoice(project.logger, 'Choose state management:', [
+          'cubit',
+          'bloc',
+        ]);
+    if (!project.isInitialized) {
+      project.logger.info(
+        'Project not initialized. '
+        'Setting up the ${architecture.name} architecture.',
+      );
+      await initializeProject(project, architecture);
+    }
+    if (architecture == Architecture.clean) generateFeatureCore(project);
     final tests = args.flag('tests');
     await project.addDependencies(
-      coreDependencies,
+      codeDependencies(project, architecture),
       devPackages: tests ? testDependencies : const [],
     );
     generateFeature(
       project,
       feature,
       isBloc: state == 'bloc',
+      architecture: architecture,
       tests: tests,
       overwrite: force,
     );
@@ -80,19 +108,5 @@ class GenerateFeatureCommand extends Command<int> {
       'Feature "${Utils.pascal(feature)}" generated in $path',
     );
     return ExitCode.success.code;
-  }
-
-  String _askForState(Logger logger) {
-    if (!stdin.hasTerminal) return 'cubit';
-    try {
-      return logger.chooseOne(
-        'Choose state management:',
-        choices: ['cubit', 'bloc'],
-        defaultValue: 'cubit',
-      );
-    } on StdinException {
-      // Some non-interactive inputs, such as /dev/null, look like a terminal.
-      return 'cubit';
-    }
   }
 }

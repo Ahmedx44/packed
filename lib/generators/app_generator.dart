@@ -1,6 +1,7 @@
 import 'package:packed/generators/core_generator.dart';
 import 'package:packed/generators/feature_generator.dart';
 import 'package:packed/templates/app_template.dart';
+import 'package:packed/utils/architecture.dart';
 import 'package:packed/utils/project.dart';
 
 /// Turns a freshly created, empty Flutter [project] into the packed template.
@@ -8,11 +9,14 @@ Future<void> generateApp(
   Project project, {
   required String name,
   required bool isBloc,
+  required Architecture architecture,
 }) async {
-  generateCore(project);
+  if (architecture == Architecture.clean) generateCleanCore(project);
+  project.saveArchitecture(architecture);
   for (final MapEntry(key: path, value: content) in AppTemplate.files(
     name,
     materialImport: project.materialImport,
+    architecture: architecture,
   ).entries) {
     project.write(path, content, overwrite: true);
   }
@@ -24,7 +28,7 @@ Future<void> generateApp(
       'flutter:\n  generate: true',
     ),
   );
-  generateFeature(project, 'home', isBloc: isBloc);
+  generateFeature(project, 'home', isBloc: isBloc, architecture: architecture);
 
   await project.run('Adding localization support', 'flutter', [
     'pub',
@@ -33,7 +37,7 @@ Future<void> generateApp(
     '--sdk=flutter',
   ]);
   await project.addDependencies([
-    ...coreDependencies,
+    ...codeDependencies(project, architecture),
     'dio',
     'go_router',
     // The version is dictated by flutter_localizations.
